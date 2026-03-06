@@ -218,7 +218,7 @@
       const PADDLE_WIDTH = 12;
       const PADDLE_HEIGHT = 70;
       const BALL_R = 8;
-      const PADDLE_SPEED = 6;
+      const PADDLE_SPEED = 12;
       const BALL_SPEED_INIT = 5;
       const WIN_SCORE = 7;
       const COLORS = { court: '#12121a', line: '#2a2a3a', paddle: '#00d4aa', ball: '#ff6b6b' };
@@ -507,7 +507,7 @@
         if (game.mode !== 'online' || !game.ws || game.ws.readyState !== WebSocket.OPEN || !game.running) return;
         const y = game.playerNumber === 1 ? game.paddle1Y : game.paddle2Y;
         game.ws.send(JSON.stringify({ type: 'paddle', y: y }));
-      }, 50);
+      }, 25);
 
       // Keyboard
       document.addEventListener('keydown', function (e) {

@@ -1,0 +1,12 @@
+{
+  "name": "pong-multiplayer",
+  "version": "1.0.0",
+  "description": "Local and online 2-player Pong",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.14.2"
+  }
+}

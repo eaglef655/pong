@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pong — Multiplayer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --court: #12121a;
+      --line: #2a2a3a;
+      --paddle: #00d4aa;
+      --ball: #ff6b6b;
+      --text: #e4e4e7;
+      --muted: #71717a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+      overflow: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 50% 50%, rgba(0, 212, 170, 0.06), transparent),
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 3px,
+          rgba(0, 212, 170, 0.02) 3px,
+          rgba(0, 212, 170, 0.02) 6px
+        );
+      pointer-events: none;
+      z-index: 0;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--paddle);
+      margin-bottom: 0.5rem;
+      z-index: 1;
+    }
+    .mode-bar {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+      z-index: 1;
+    }
+    .mode-bar button {
+      font-family: inherit;
+      font-size: 0.75rem;
+      padding: 0.4rem 0.8rem;
+      border: 1px solid var(--line);
+      background: var(--court);
+      color: var(--text);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .mode-bar button:hover {
+      border-color: var(--paddle);
+      background: rgba(0, 212, 170, 0.1);
+    }
+    .mode-bar button.active {
+      border-color: var(--paddle);
+      background: rgba(0, 212, 170, 0.2);
+      color: var(--paddle);
+    }
+    #gameCanvas {
+      display: block;
+      background: var(--court);
+      border: 2px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+      z-index: 1;
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      width: 640px;
+      max-width: 95vw;
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      z-index: 1;
+    }
+    .hud .scores { color: var(--text); }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 12, 15, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    #overlay.hidden { display: none; }
+    #overlay h2 {
+      font-size: 1.25rem;
+      color: var(--paddle);
+      margin-bottom: 1rem;
+    }
+    #overlay p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 0.5rem;
+      max-width: 320px;
+      text-align: center;
+    }
+    #overlay input {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 0.5rem 0.75rem;
+      width: 220px;
+      margin: 0.5rem 0;
+      border: 1px solid var(--line);
+      background: var(--court);
+      color: var(--text);
+      border-radius: 4px;
+    }
+    #overlay button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 0.5rem 1.25rem;
+      margin: 0.25rem;
+      border: 1px solid var(--paddle);
+      background: rgba(0, 212, 170, 0.2);
+      color: var(--paddle);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    #overlay button:hover {
+      background: rgba(0, 212, 170, 0.35);
+    }
+    .wifi-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      max-width: 320px;
+      margin-bottom: 0.5rem;
+      line-height: 1.4;
+    }
+    .wifi-hint code { font-size: 0.85em; }
+    .controls {
+      margin-top: 0.5rem;
+      font-size: 0.7rem;
+      color: var(--muted);
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  <h1>PONG</h1>
+  <div class="mode-bar">
+    <button type="button" id="btnLocal" class="active">Local 2P</button>
+    <button type="button" id="btnOnline">Online 2P</button>
+  </div>
+  <canvas id="gameCanvas" width="640" height="400"></canvas>
+  <div class="hud">
+    <span>Player 1: <span class="scores" id="score1">0</span></span>
+    <span id="onlineStatus"></span>
+    <span>Player 2: <span class="scores" id="score2">0</span></span>
+  </div>
+  <div class="controls">
+    Local: P1 W/S — P2 ↑/↓ &nbsp;|&nbsp; Online: Join, then Start when both ready
+  </div>
+
+  <div id="overlay">
+    <h2 id="overlayTitle">Local 2-Player</h2>
+    <p id="overlayMsg">Player 1: W / S — Player 2: ↑ / ↓</p>
+    <div id="onlineFields" style="display: none;">
+      <p id="wifiHint" class="wifi-hint">To play with someone on the same WiFi: they open <strong>http://YOUR_IP:8765</strong> in their browser (find YOUR_IP with <code>ipconfig</code> on Windows or <code>ifconfig</code> on Mac/Linux).</p>
+      <input type="text" id="serverUrl" placeholder="ws://localhost:8765/ws">
+      <button type="button" id="btnJoin">Join game</button>
+    </div>
+    <button type="button" id="btnStart">Start game</button>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const score1El = document.getElementById('score1');
+      const score2El = document.getElementById('score2');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayMsg = document.getElementById('overlayMsg');
+      const onlineFields = document.getElementById('onlineFields');
+      const onlineStatus = document.getElementById('onlineStatus');
+      const serverUrlInput = document.getElementById('serverUrl');
+      const btnLocal = document.getElementById('btnLocal');
+      const btnOnline = document.getElementById('btnOnline');
+      const btnStart = document.getElementById('btnStart');
+      const btnJoin = document.getElementById('btnJoin');
+
+      function getDefaultWsUrl() {
+        if (location.protocol === 'http:' || location.protocol === 'https:') {
+          const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          return wsProto + '//' + location.host + '/ws';
+        }
+        return 'ws://localhost:8765/ws';
+      }
+
+      const PADDLE_WIDTH = 12;
+      const PADDLE_HEIGHT = 70;
+      const BALL_R = 8;
+      const PADDLE_SPEED = 6;
+      const BALL_SPEED_INIT = 5;
+      const WIN_SCORE = 7;
+      const COLORS = { court: '#12121a', line: '#2a2a3a', paddle: '#00d4aa', ball: '#ff6b6b' };
+
+      let game = {
+        mode: 'local', // 'local' | 'online'
+        playerNumber: null, // 1 | 2 | null (assigned by server when joining)
+        ws: null,
+        running: false,
+        paddle1Y: canvas.height / 2 - PADDLE_HEIGHT / 2,
+        paddle2Y: canvas.height / 2 - PADDLE_HEIGHT / 2,
+        ballX: canvas.width / 2,
+        ballY: canvas.height / 2,
+        ballVx: 0,
+        ballVy: 0,
+        score1: 0,
+        score2: 0,
+        keys: { w: false, s: false, arrowUp: false, arrowDown: false },
+        lastUpdate: 0
+      };
+
+      function drawCenterLine() {
+        ctx.strokeStyle = COLORS.line;
+        ctx.setLineDash([12, 12]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      function drawPaddle(x, y) {
+        ctx.fillStyle = COLORS.paddle;
+        ctx.fillRect(x, y, PADDLE_WIDTH, PADDLE_HEIGHT);
+      }
+
+      function drawBall(x, y) {
+        ctx.fillStyle = COLORS.ball;
+        ctx.beginPath();
+        ctx.arc(x, y, BALL_R, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function draw() {
+        ctx.fillStyle = COLORS.court;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawCenterLine();
+        drawPaddle(20, game.paddle1Y);
+        drawPaddle(canvas.width - 20 - PADDLE_WIDTH, game.paddle2Y);
+        drawBall(game.ballX, game.ballY);
+        score1El.textContent = game.score1;
+        score2El.textContent = game.score2;
+      }
+
+      function resetBall(serveLeft) {
+        game.ballX = canvas.width / 2;
+        game.ballY = canvas.height / 2;
+        const angle = (Math.random() * 0.6 - 0.3) * Math.PI;
+        const dir = serveLeft ? -1 : 1;
+        game.ballVx = dir * BALL_SPEED_INIT * Math.cos(angle);
+        game.ballVy = BALL_SPEED_INIT * Math.sin(angle);
+      }
+
+      function tickLocal(dt) {
+        if (game.keys.w) game.paddle1Y = Math.max(0, game.paddle1Y - PADDLE_SPEED);
+        if (game.keys.s) game.paddle1Y = Math.min(canvas.height - PADDLE_HEIGHT, game.paddle1Y + PADDLE_SPEED);
+        if (game.keys.arrowUp) game.paddle2Y = Math.max(0, game.paddle2Y - PADDLE_SPEED);
+        if (game.keys.arrowDown) game.paddle2Y = Math.min(canvas.height - PADDLE_HEIGHT, game.paddle2Y + PADDLE_SPEED);
+
+        game.ballX += game.ballVx;
+        game.ballY += game.ballVy;
+
+        if (game.ballY <= BALL_R || game.ballY >= canvas.height - BALL_R) game.ballVy *= -1;
+        const left = 20 + PADDLE_WIDTH;
+        const right = canvas.width - 20 - PADDLE_WIDTH - BALL_R * 2;
+        if (game.ballX <= left && game.ballY >= game.paddle1Y && game.ballY <= game.paddle1Y + PADDLE_HEIGHT) {
+          game.ballX = left;
+          game.ballVx *= -1.05;
+        }
+        if (game.ballX >= right && game.ballY >= game.paddle2Y && game.ballY <= game.paddle2Y + PADDLE_HEIGHT) {
+          game.ballX = right;
+          game.ballVx *= -1.05;
+        }
+        if (game.ballX < 0) {
+          game.score2++;
+          resetBall(false);
+        }
+        if (game.ballX > canvas.width) {
+          game.score1++;
+          resetBall(true);
+        }
+
+        if (game.score1 >= WIN_SCORE || game.score2 >= WIN_SCORE) {
+          game.running = false;
+          overlay.classList.remove('hidden');
+          overlayTitle.textContent = game.score1 >= WIN_SCORE ? 'Player 1 wins!' : 'Player 2 wins!';
+          overlayMsg.textContent = 'Click Start to play again.';
+          return;
+        }
+      }
+
+      function tickOnline() {
+        if (game.playerNumber === 1) {
+          if (game.keys.w) game.paddle1Y = Math.max(0, game.paddle1Y - PADDLE_SPEED);
+          if (game.keys.s) game.paddle1Y = Math.min(canvas.height - PADDLE_HEIGHT, game.paddle1Y + PADDLE_SPEED);
+        } else if (game.playerNumber === 2) {
+          if (game.keys.arrowUp) game.paddle2Y = Math.max(0, game.paddle2Y - PADDLE_SPEED);
+          if (game.keys.arrowDown) game.paddle2Y = Math.min(canvas.height - PADDLE_HEIGHT, game.paddle2Y + PADDLE_SPEED);
+        }
+      }
+
+      function gameLoop(ts) {
+        if (!game.running) return;
+        const dt = Math.min((ts - game.lastUpdate) / 16, 4);
+        game.lastUpdate = ts;
+        if (game.mode === 'local') tickLocal(dt);
+        else tickOnline();
+        draw();
+        requestAnimationFrame(gameLoop);
+      }
+
+      function startGame() {
+        game.score1 = 0;
+        game.score2 = 0;
+        game.paddle1Y = canvas.height / 2 - PADDLE_HEIGHT / 2;
+        game.paddle2Y = canvas.height / 2 - PADDLE_HEIGHT / 2;
+        resetBall(Math.random() > 0.5);
+        game.running = true;
+        game.lastUpdate = performance.now();
+        overlay.classList.add('hidden');
+        requestAnimationFrame(gameLoop);
+      }
+
+      // ——— Local mode ———
+      btnLocal.addEventListener('click', function () {
+        game.mode = 'local';
+        game.playerNumber = null;
+        if (game.ws) {
+          game.ws.close();
+          game.ws = null;
+        }
+        btnLocal.classList.add('active');
+        btnOnline.classList.remove('active');
+        onlineFields.style.display = 'none';
+        overlayTitle.textContent = 'Local 2-Player';
+        overlayMsg.textContent = 'Player 1: W / S — Player 2: ↑ / ↓';
+        onlineStatus.textContent = '';
+      });
+
+      btnStart.addEventListener('click', function () {
+        if (game.mode === 'local') {
+          startGame();
+          return;
+        }
+        if (game.playerNumber === 1 || game.playerNumber === 2) {
+          if (game.ws && game.ws.readyState === WebSocket.OPEN) {
+            game.ws.send(JSON.stringify({ type: 'start' }));
+          }
+        }
+      });
+
+      // ——— Online mode ———
+      btnOnline.addEventListener('click', function () {
+        game.mode = 'online';
+        game.running = false;
+        game.playerNumber = null;
+        if (game.ws && game.ws.readyState !== WebSocket.CLOSED) {
+          game.ws.close();
+          game.ws = null;
+        }
+        btnOnline.classList.add('active');
+        btnLocal.classList.remove('active');
+        onlineFields.style.display = 'block';
+        overlay.classList.remove('hidden');
+        overlayTitle.textContent = 'Online 2-Player';
+        overlayMsg.textContent = 'Start the server (npm start in pong folder), then open this page in two browser tabs. Use the address below and click Join in both tabs.';
+        onlineStatus.textContent = 'Not connected';
+        if (!serverUrlInput.value.trim()) serverUrlInput.value = getDefaultWsUrl();
+      });
+
+      function connect(url) {
+        if (game.ws && game.ws.readyState !== WebSocket.CLOSED) game.ws.close();
+        game.playerNumber = null;
+        onlineStatus.textContent = 'Connecting…';
+        overlayMsg.textContent = 'Connecting to server…';
+        btnJoin.disabled = true;
+        try {
+          game.ws = new WebSocket(url);
+        } catch (err) {
+          overlayMsg.textContent = 'Invalid server address. Use e.g. ws://localhost:8765/ws';
+          onlineStatus.textContent = 'Error';
+          btnJoin.disabled = false;
+          return;
+        }
+        game.ws.onopen = function () {
+          onlineStatus.textContent = 'Connected, requesting player…';
+          overlayMsg.textContent = 'Connected. Requesting player assignment…';
+          game.ws.send(JSON.stringify({ type: 'hello' }));
+        };
+        game.ws.onmessage = function (e) {
+          function handleMsg(msg) {
+            if (!msg || !msg.type) return;
+            if (msg.type === 'joined') {
+              game.playerNumber = msg.player;
+              onlineStatus.textContent = 'Player ' + msg.player + (msg.waiting ? ' — waiting for opponent…' : ' — opponent here!');
+              overlayMsg.textContent = msg.waiting
+                ? 'You are Player ' + msg.player + '. Wait for another player to join, then click Start.'
+                : 'Both players in! Click Start to begin.';
+            }
+            if (msg.type === 'ready') {
+              onlineStatus.textContent = 'Player ' + game.playerNumber + ' — ready';
+              overlayMsg.textContent = 'Opponent found! Either player can click Start to begin.';
+            }
+            if (msg.type === 'full') {
+              onlineStatus.textContent = 'Game full';
+              overlayMsg.textContent = 'Two players are already in. Try again in a moment.';
+            }
+            if (msg.type === 'state') {
+              game.paddle1Y = msg.paddle1Y;
+              game.paddle2Y = msg.paddle2Y;
+              game.ballX = msg.ballX;
+              game.ballY = msg.ballY;
+              game.ballVx = msg.ballVx;
+              game.ballVy = msg.ballVy;
+              game.score1 = msg.score1;
+              game.score2 = msg.score2;
+            }
+            if (msg.type === 'start') {
+              game.score1 = 0;
+              game.score2 = 0;
+              game.paddle1Y = canvas.height / 2 - PADDLE_HEIGHT / 2;
+              game.paddle2Y = canvas.height / 2 - PADDLE_HEIGHT / 2;
+              game.ballX = canvas.width / 2;
+              game.ballY = canvas.height / 2;
+              game.ballVx = 0;
+              game.ballVy = 0;
+              game.running = true;
+              game.lastUpdate = performance.now();
+              overlay.classList.add('hidden');
+              requestAnimationFrame(gameLoop);
+            }
+            if (msg.type === 'winner') {
+              game.running = false;
+              overlay.classList.remove('hidden');
+              overlayTitle.textContent = msg.player === 1 ? 'Player 1 wins!' : 'Player 2 wins!';
+              overlayMsg.textContent = 'Click Start to play again.';
+            }
+          }
+          var data = e.data;
+          if (typeof data === 'string') {
+            try { handleMsg(JSON.parse(data)); } catch (_) {}
+          } else if (data && typeof data.text === 'function') {
+            data.text().then(function (str) { try { handleMsg(JSON.parse(str)); } catch (_) {} });
+          }
+        };
+        game.ws.onclose = function () {
+          var wasConnected = game.playerNumber !== null;
+          onlineStatus.textContent = 'Disconnected';
+          game.playerNumber = null;
+          btnJoin.disabled = false;
+          if (!wasConnected) {
+            overlayMsg.textContent = 'Connection failed. Is the server running? Run "npm start" in the pong folder, then try Join again.';
+          }
+        };
+        game.ws.onerror = function () {
+          onlineStatus.textContent = 'Connection error';
+          overlayMsg.textContent = 'Could not connect. Run "npm start" in the pong folder, then try again.';
+          btnJoin.disabled = false;
+        };
+      }
+
+      btnJoin.addEventListener('click', function () {
+        const url = (serverUrlInput && serverUrlInput.value ? serverUrlInput.value.trim() : '') || getDefaultWsUrl();
+        if (!url) {
+          overlayMsg.textContent = 'Enter a server address (e.g. ws://localhost:8765/ws)';
+          return;
+        }
+        connect(url);
+      });
+
+      if (serverUrlInput && !serverUrlInput.value) serverUrlInput.placeholder = getDefaultWsUrl();
+
+      // Send paddle position in online mode (server infers player from socket)
+      setInterval(function () {
+        if (game.mode !== 'online' || !game.ws || game.ws.readyState !== WebSocket.OPEN || !game.running) return;
+        const y = game.playerNumber === 1 ? game.paddle1Y : game.paddle2Y;
+        game.ws.send(JSON.stringify({ type: 'paddle', y: y }));
+      }, 50);
+
+      // Keyboard
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'w') game.keys.w = true;
+        if (e.key === 's') game.keys.s = true;
+        if (e.key === 'ArrowUp') { e.preventDefault(); game.keys.arrowUp = true; }
+        if (e.key === 'ArrowDown') { e.preventDefault(); game.keys.arrowDown = true; }
+      });
+      document.addEventListener('keyup', function (e) {
+        if (e.key === 'w') game.keys.w = false;
+        if (e.key === 's') game.keys.s = false;
+        if (e.key === 'ArrowUp') game.keys.arrowUp = false;
+        if (e.key === 'ArrowDown') game.keys.arrowDown = false;
+      });
+
+      // Initial overlay
+      overlayTitle.textContent = 'Local 2-Player';
+      overlayMsg.textContent = 'Player 1: W / S — Player 2: ↑ / ↓';
+    })();
+  </script>
+</body>
+</html>
